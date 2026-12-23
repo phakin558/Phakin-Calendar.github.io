@@ -9,7 +9,8 @@
     "tunnel": "ngrok http 5173 --url=footless-avert-yanking.ngrok-free.dev",
     "dev:online": "concurrently \"npm run dev\" \"npm run tunnel\"",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "migrate:backup": "node scripts/migrate-backup.mjs"
   },
   "dependencies": {
     "pinia": "^2.1.0",

@@ -2,23 +2,27 @@ import { defineStore } from 'pinia'
 import { ref, computed, watch } from 'vue'
 
 // ============ Migration ============
-const DATA_VERSION = 2
+const DATA_VERSION = 3
 
-function migrateToLatest(data) {
+export function migrateToLatest(data) {
   if (!data) return null
   if (!data.version || data.version < 2) {
     if (data.timetable) data.timetable = data.timetable.map(i => ({ room: '', ...i }))
     if (data.homework) data.homework = data.homework.map(i => ({ notes: '', color: '', ...i }))
     data.version = 2
   }
-  if (data.homework) data.homework = data.homework.map(i => ({ color: '', ...i }))
+  if (data.homework) data.homework = data.homework.map(i => {
+    const done = i.status === 'completed' ? true : i.status === 'pending' ? false : !!i.done
+    return { color: '', ...i, done, status: done ? 'completed' : 'pending', completedAt: done ? (i.completedAt || null) : null }
+  })
+  data.version = DATA_VERSION
   return data
 }
 
 // ============ Settings Store ============
 export const useSettingsStore = defineStore('settings', () => {
   const theme = ref(localStorage.getItem('theme') || 'light')
-  const accent = ref(localStorage.getItem('accent') || '#FF6B35')
+  const accent = ref(localStorage.getItem('accent') || '#6754c8')
 
   function toggleTheme() { theme.value = theme.value === 'dark' ? 'light' : 'dark' }
   function setAccent(color) { accent.value = color }
@@ -95,11 +99,29 @@ export const useHomeworkStore = defineStore('homework', () => {
     tasks.value.push({
       id: uid(), subject: t.subject||'', title: t.title||'',
       dueDate: t.dueDate||'', notes: t.notes||'', color: t.color||'',
-      done: false, createdAt: new Date().toISOString(),
+      done: false, status: 'pending', completedAt: null, createdAt: new Date().toISOString(),
     })
   }
   function removeTask(id) { tasks.value = tasks.value.filter(t => t.id !== id) }
-  function toggleDone(id) { const t = tasks.value.find(t => t.id === id); if (t) t.done = !t.done }
+  function setTaskStatus(id, status) {
+    const t = tasks.value.find(t => t.id === id)
+    if (!t || !['pending', 'completed'].includes(status)) return
+    if (t.status === status) return
+    t.status = status
+    t.done = status === 'completed'
+    t.completedAt = t.done ? new Date().toISOString() : null
+  }
+  function toggleDone(id) {
+    const t = tasks.value.find(t => t.id === id)
+    if (t) setTaskStatus(id, t.done ? 'pending' : 'completed')
+  }
+  function moveTask(id, subject, color, status) {
+    const t = tasks.value.find(t => t.id === id)
+    if (!t) return
+    t.subject = subject
+    t.color = color || ''
+    setTaskStatus(id, status)
+  }
   function updateTask(id, data) {
     const i = tasks.value.findIndex(t => t.id === id)
     if (i !== -1) tasks.value[i] = { ...tasks.value[i], ...data }
@@ -109,7 +131,7 @@ export const useHomeworkStore = defineStore('homework', () => {
   )
   const completed = computed(() => tasks.value.filter(t => t.done))
 
-  return { tasks, addTask, removeTask, toggleDone, updateTask, pending, completed }
+  return { tasks, addTask, removeTask, toggleDone, setTaskStatus, moveTask, updateTask, pending, completed }
 })
 
 // ============ Save / Load / Export / Import ============
@@ -131,9 +153,20 @@ export function loadFromLocal(tt, hw) {
   } catch { return false }
 }
 export function importFromJSON(json, tt, hw) {
-  let d = migrateToLatest(JSON.parse(json))
-  if (d.timetable) tt.classes = d.timetable
-  if (d.homework) hw.tasks = d.homework
+  const parsed = JSON.parse(json)
+  if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.timetable) || !Array.isArray(parsed.homework)) {
+    throw new Error('รูปแบบไฟล์ไม่ถูกต้อง')
+  }
+  if (parsed.version && parsed.version > DATA_VERSION) throw new Error('ไม่รองรับไฟล์เวอร์ชันนี้')
+  const d = migrateToLatest(parsed)
+  if (!d.timetable.every(c => c && typeof c.subject === 'string' && tt.days.includes(c.day)
+    && /^([01]\d|2[0-3]):[0-5]\d$/.test(c.startTime) && /^([01]\d|2[0-3]):[0-5]\d$/.test(c.endTime)
+    && c.startTime < c.endTime)
+    || !d.homework.every(t => t && typeof t.title === 'string' && typeof t.subject === 'string')) {
+    throw new Error('ข้อมูลในไฟล์ไม่ถูกต้อง')
+  }
+  tt.classes = d.timetable
+  hw.tasks = d.homework
   saveToLocal(tt, hw)
 }
 export function exportToFile(tt, hw) {
