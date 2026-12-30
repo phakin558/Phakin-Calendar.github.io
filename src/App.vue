@@ -9,6 +9,7 @@ const tab = ref('schedule')
 const view = ref('week')
 const selectedDay = ref(timetable.days[0])
 const modal = ref('')
+const photoPreview = ref(null)
 const editing = ref(null)
 const message = ref('')
 const themeOpen = ref(false)
@@ -239,6 +240,10 @@ function handleHash() {
   history.replaceState(null, '', location.pathname + location.search)
 }
 function onKey(e) { if (e.key === 'Escape') { modal.value = ''; themeOpen.value = false } }
+function viewTaskPhoto(task) {
+  photoPreview.value = task
+  modal.value = 'photo'
+}
 onMounted(() => {
   loadFromLocal(timetable, homework)
   stopSave = startAutosave(timetable, homework)
@@ -344,6 +349,7 @@ onUnmounted(() => {
               <img v-if="t.photo" class="task-photo" :src="t.photo" :alt="'รูปประกอบ ' + t.title">
               <div class="task-box-main"><span class="subject-pill">{{ t.subject }}</span><strong>{{ t.title }}</strong><small :class="{ late:overdue(t) }">{{ dateLabel(t.dueDate) }}</small><p v-if="t.notes">{{ t.notes }}</p></div>
               <div class="task-box-actions">
+                <button v-if="t.photo" aria-label="ดูรูปการบ้าน" title="ดูรูปการบ้าน" @click="viewTaskPhoto(t)">👁</button>
                 <button @click="homework.toggleDone(t.id)">{{ t.done ? 'ยังไม่ส่ง' : 'ส่งแล้ว' }}</button>
                 <button @click="openTask(t)">แก้ไข</button><button @click="removeItem('task', t.id)">ลบ</button>
               </div>
@@ -363,7 +369,7 @@ onUnmounted(() => {
                 <span class="drag-grip" aria-hidden="true">⠿</span>
                 <img v-if="t.photo" class="task-photo" :src="t.photo" :alt="'รูปประกอบ ' + t.title">
                 <div class="task-box-main"><span class="subject-pill">{{ t.subject }}</span><strong>{{ t.title }}</strong><small>{{ dateLabel(t.dueDate) }}</small><p v-if="t.notes">{{ t.notes }}</p></div>
-                <div class="task-box-actions"><button @click="homework.toggleDone(t.id)">ยังไม่ส่ง</button><button @click="openTask(t)">แก้ไข</button><button @click="removeItem('task', t.id)">ลบ</button></div>
+                <div class="task-box-actions"><button v-if="t.photo" aria-label="ดูรูปการบ้าน" title="ดูรูปการบ้าน" @click="viewTaskPhoto(t)">👁</button><button @click="homework.toggleDone(t.id)">ยังไม่ส่ง</button><button @click="openTask(t)">แก้ไข</button><button @click="removeItem('task', t.id)">ลบ</button></div>
               </article>
             </div>
           </section>
@@ -373,7 +379,12 @@ onUnmounted(() => {
     </main>
     <input ref="fileInput" type="file" accept=".json,application/json" hidden @change="readFile">
     <div v-if="modal" class="overlay" @click.self="modal = ''">
-      <div class="dialog" role="dialog" aria-modal="true" aria-label="หน้าต่างจัดการ">
+      <div v-if="modal === 'photo'" class="photo-viewer" role="dialog" aria-modal="true" aria-label="รูปการบ้าน" @click.self="modal = ''">
+        <button class="close photo-close" aria-label="ปิด" @click="modal = ''">×</button>
+        <img :src="photoPreview?.photo" :alt="photoPreview?.title || 'รูปการบ้าน'">
+        <p>{{ photoPreview?.title }}</p>
+      </div>
+      <div v-else class="dialog" role="dialog" aria-modal="true" aria-label="หน้าต่างจัดการ">
         <div class="dialog-head"><h2>{{ modal === 'class' ? (editing ? 'แก้ไขวิชา' : 'เพิ่มวิชา') : modal === 'task' ? (editing ? 'แก้ไขงาน' : 'เพิ่มงาน') : modal === 'data' ? 'จัดการข้อมูล' : modal === 'share' ? 'ส่งต่อข้อมูล' : 'นำเข้าข้อมูล' }}</h2><button class="close" @click="modal = ''" aria-label="ปิด">×</button></div>
         <form v-if="modal === 'class'" @submit.prevent="saveClass">
           <div class="form-grid">

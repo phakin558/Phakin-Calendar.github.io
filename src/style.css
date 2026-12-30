@@ -103,6 +103,10 @@ h3 { font-size: 1rem }
 .task-photo { width: 72px; height: 72px; border-radius: 10px; object-fit: cover; flex: 0 0 auto }
 .photo-preview { display: flex; align-items: center; gap: .7rem }
 .photo-preview img { max-width: 160px; max-height: 120px; object-fit: contain; border-radius: 10px }
+.photo-viewer { position: relative; width: min(94vw, 1000px); max-height: 94dvh; display: flex; flex-direction: column; align-items: center; gap: .6rem; padding: 1rem; border-radius: 22px; background: var(--surface); box-shadow: var(--shadow) }
+.photo-viewer img { display: block; max-width: 100%; max-height: 80dvh; object-fit: contain; border-radius: 12px }
+.photo-viewer p { margin: 0; color: var(--ink) }
+.photo-close { position: absolute; z-index: 1; top: .5rem; right: .5rem }
 .submit-bin { display: flex; align-items: center; justify-content: center; gap: .65rem; margin-top: 1rem; padding: 1rem; border: 2px dashed var(--line); border-radius: 16px; color: var(--muted); text-align: left; transition: background .18s ease, border-color .18s ease, transform .18s ease }
 .submit-bin > span { font-size: 1.5rem }
 .submit-bin strong, .submit-bin small { display: block }
