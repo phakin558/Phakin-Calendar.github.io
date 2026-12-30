@@ -199,3 +199,66 @@ footer { text-align: center; font-size: .8rem; margin: 1.5rem 0 0 }
   .nav, .hero, .stats { margin-bottom: .65rem }
   .dialog { max-height: 92dvh }
 }
+
+/* Soft neumorphic surface system */
+:root {
+  --bg: #e8eaf0;
+  --surface: #e8eaf0;
+  --soft: #e1e4ec;
+  --line: #d6dae4;
+  --ink: #303648;
+  --muted: #737b8e;
+  --shadow: 8px 8px 18px #cbd0db, -8px -8px 18px #ffffff;
+}
+body { background: var(--bg); color: var(--ink) }
+body.dark {
+  --bg: #252833;
+  --surface: #252833;
+  --soft: #20232c;
+  --line: #343946;
+  --ink: #edf0f7;
+  --muted: #aeb5c4;
+  --shadow: 7px 7px 16px #1b1d25, -7px -7px 16px #2f333f;
+}
+.topbar { background: var(--bg); border: 0; box-shadow: 0 5px 14px rgba(51,59,79,.08) }
+.brand-mark { border-radius: 15px; box-shadow: 4px 4px 9px rgba(33,30,70,.2), -3px -3px 8px rgba(255,255,255,.32) }
+button, .nav, .seg, .stats > div, .panel, .subject-card, .task-box, .dialog, .theme-pop {
+  border: 0;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+button { border-radius: 13px }
+button:hover { filter: none; transform: translateY(-1px); box-shadow: 5px 5px 12px #cbd0db, -5px -5px 12px #fff }
+body.dark button:hover { box-shadow: 5px 5px 12px #1b1d25, -5px -5px 12px #2f333f }
+button:active { transform: translateY(0); box-shadow: inset 3px 3px 7px rgba(90,98,118,.2), inset -3px -3px 7px rgba(255,255,255,.65) }
+.primary, .nav button.active, .day-tabs button.active {
+  background: var(--primary);
+  color: #fff;
+  box-shadow: 4px 4px 10px rgba(66,54,130,.25), -3px -3px 9px rgba(255,255,255,.55);
+}
+.nav button, .seg button { background: transparent; box-shadow: none }
+.nav button.active, .seg button.active { box-shadow: inset 3px 3px 7px rgba(70,74,94,.14), inset -3px -3px 7px rgba(255,255,255,.7) }
+.panel { border-radius: 24px }
+.stats > div, .subject-card, .task-box { border-radius: 18px }
+.subject-card { border-top: 0; box-shadow: var(--shadow) }
+.task-box { border-left: 5px solid var(--item-color, var(--primary)) }
+input, select, textarea {
+  background: var(--bg);
+  border: 0;
+  border-radius: 11px;
+  box-shadow: inset 3px 3px 7px rgba(99,106,126,.16), inset -3px -3px 7px rgba(255,255,255,.8);
+}
+body.dark input, body.dark select, body.dark textarea {
+  box-shadow: inset 3px 3px 7px #1b1d25, inset -3px -3px 7px #2f333f;
+}
+.class-block { border: 0; border-radius: 12px; box-shadow: 4px 4px 9px rgba(47,46,59,.22), inset 1px 1px 2px rgba(255,255,255,.25) }
+.time-row.is-today { position: relative; isolation: isolate; background: transparent; box-shadow: none }
+.time-row.is-today::before { content: ""; position: absolute; z-index: -1; inset-block: 0; left: calc(-1 * clamp(.85rem, 2vw, 1.5rem)); right: calc(-1 * clamp(.85rem, 2vw, 1.5rem)); background: #fff0ae }
+.time-row.is-today .day-name { color: #3b3212 }
+.week-view { margin-inline: calc(-1 * clamp(.85rem, 2vw, 1.5rem)); padding-inline: clamp(.85rem, 2vw, 1.5rem) }
+.list-day.is-today { background: #fff0ae; box-shadow: inset 4px 0 #edc943, 4px 4px 10px rgba(180,154,67,.14) }
+.submit-bin { border-color: var(--line); box-shadow: inset 4px 4px 9px rgba(99,106,126,.12), inset -4px -4px 9px rgba(255,255,255,.72) }
+.dialog { border-radius: 24px }
+@media (prefers-reduced-motion: reduce) {
+  button:hover, button:active { transform: none }
+}
