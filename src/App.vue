@@ -170,6 +170,7 @@ const rows = computed(() => timetable.days.map(day => {
   })
   return { day, classes, height: Math.max(1, ends.length) * 76 + 10 }
 }))
+const todayDay = computed(() => ['อาทิตย์', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัสบดี', 'ศุกร์', 'เสาร์'][new Date().getDay()])
 const dayClasses = computed(() => timetable.classesByDay[selectedDay.value] || [])
 function todayString() {
   const d = new Date()
@@ -194,6 +195,8 @@ const subjectGroups = computed(() => {
 })
 const selectedSubject = ref('')
 const visibleTasks = computed(() => subjectGroups.value)
+const pendingTasks = computed(() => visibleTasks.value.filter(t => !t.done))
+const submittedTasks = computed(() => visibleTasks.value.filter(t => t.done))
 function exportBackup() { exportToFile(timetable, homework); notify('ดาวน์โหลดไฟล์สำรองแล้ว') }
 async function readFile(event) {
   const f = event.target.files?.[0]
@@ -290,7 +293,7 @@ onUnmounted(() => {
           <div v-if="view === 'week'" class="week-view">
             <div class="timeline">
               <div class="time-head"><span></span><div class="hours"><span v-for="h in hours" :key="h">{{ h }}</span></div></div>
-              <div v-for="row in rows" :key="row.day" class="time-row">
+              <div v-for="row in rows" :key="row.day" class="time-row" :class="{ 'is-today':row.day === todayDay }">
                 <div class="day-name">{{ row.day }}</div>
                 <div class="track" :style="{ height:row.height + 'px' }"
                      @dragover.prevent @drop.prevent="dropClass($event, row.day)"
@@ -311,7 +314,7 @@ onUnmounted(() => {
               <button v-for="d in timetable.days" :key="d" :class="{ active:selectedDay === d }" @click="selectedDay = d">{{ d }}</button>
             </div>
             <template v-for="row in rows" :key="row.day">
-              <div v-if="(view === 'list' || row.day === selectedDay) && row.classes.length" class="list-day">
+              <div v-if="(view === 'list' || row.day === selectedDay) && row.classes.length" class="list-day" :class="{ 'is-today':row.day === todayDay }">
                 <h3>{{ row.day }}</h3>
                 <div v-for="c in row.classes" :key="c.id" class="item" :style="{ '--item-color':c.color }">
                   <div class="item-main"><strong>{{ c.subject }}</strong><small>{{ c.startTime }}–{{ c.endTime }}<template v-if="c.room"> · {{ c.room }}</template><template v-if="c.code"> · {{ c.code }}</template></small></div>
@@ -335,7 +338,7 @@ onUnmounted(() => {
           </div></div>
           <p class="drag-hint">ลากงานไปยังกล่องวิชาหรือสถานะที่ต้องการ บนมือถือให้ลากที่ปุ่ม ⠿</p>
           <div class="task-list">
-            <article v-for="t in visibleTasks" :key="t.id" class="task-box" :class="{ submitted:t.done, 'is-dragging':taskDrag === t.id }" :style="{ '--item-color':t.color || settings.accent }"
+            <article v-for="t in pendingTasks" :key="t.id" class="task-box" :class="{ 'is-dragging':taskDrag === t.id }" :style="{ '--item-color':t.color || settings.accent }"
                      draggable="true" @dragstart="startTaskDrag($event, t)" @dragend="endTaskDrag">
               <span class="drag-grip" aria-label="ลากงาน" @pointerdown="touchStart($event, t)" @pointermove="touchMove" @pointerup="touchEnd" @pointercancel="touchCancel">⠿</span>
               <img v-if="t.photo" class="task-photo" :src="t.photo" :alt="'รูปประกอบ ' + t.title">
@@ -352,6 +355,18 @@ onUnmounted(() => {
             <span aria-hidden="true">🗑️</span>
             <div><strong>ถังส่งแล้ว</strong><small>ลากการบ้านมาวางเพื่อทำเครื่องหมายว่าส่งแล้ว</small></div>
           </div>
+          <section v-if="submittedTasks.length" class="submitted-section">
+            <h2>ส่งแล้ว · {{ submittedTasks.length }}</h2>
+            <div class="task-list">
+              <article v-for="t in submittedTasks" :key="t.id" class="task-box submitted" :class="{ 'is-dragging':taskDrag === t.id }" :style="{ '--item-color':t.color || settings.accent }"
+                       draggable="true" @dragstart="startTaskDrag($event, t)" @dragend="endTaskDrag">
+                <span class="drag-grip" aria-hidden="true">⠿</span>
+                <img v-if="t.photo" class="task-photo" :src="t.photo" :alt="'รูปประกอบ ' + t.title">
+                <div class="task-box-main"><span class="subject-pill">{{ t.subject }}</span><strong>{{ t.title }}</strong><small>{{ dateLabel(t.dueDate) }}</small><p v-if="t.notes">{{ t.notes }}</p></div>
+                <div class="task-box-actions"><button @click="homework.toggleDone(t.id)">ยังไม่ส่ง</button><button @click="openTask(t)">แก้ไข</button><button @click="removeItem('task', t.id)">ลบ</button></div>
+              </article>
+            </div>
+          </section>
         </div>
       </section>
       <footer>MY KMITL · Student planner</footer>
