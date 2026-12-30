@@ -23,15 +23,10 @@ const classForm = ref({})
 const taskForm = ref({})
 const taskFilter = ref('all')
 const taskSort = ref('asc')
-const hiddenSubjects = ref([])
 const dragged = ref(null)
 const taskDrag = ref(null)
 const activeDrop = ref('')
 let touchDrag = null
-const taskStates = [
-  { key:'pending', label:'ยังไม่เสร็จ' },
-  { key:'completed', label:'เสร็จแล้ว' },
-]
 let stopSave
 let toastTimer
 
@@ -86,12 +81,8 @@ function saveClass() {
 }
 function openTask(t = null) {
   editing.value = t?.id ?? null
-  taskForm.value = t ? { ...t } : { title:'', subject:'', dueDate:'', notes:'', color:'' }
+  taskForm.value = t ? { ...t } : { title:'', subject:'', dueDate:'', notes:'', color:'', photo:'' }
   modal.value = 'task'
-}
-function addSubjectTask(subject) {
-  openTask()
-  taskForm.value.subject = subject
 }
 function startTaskDrag(event, task) {
   taskDrag.value = task.id
@@ -102,12 +93,11 @@ function endTaskDrag() {
   taskDrag.value = null
   activeDrop.value = ''
 }
-function dropKey(subject, status) { return JSON.stringify([subject, status]) }
-function dropTask(subject, color, status) {
+function dropTask() {
   if (!taskDrag.value) return
-  homework.moveTask(taskDrag.value, subject, color, status)
+  homework.setTaskStatus(taskDrag.value, 'completed')
   endTaskDrag()
-  notify(status === 'completed' ? 'ย้ายไปงานที่เสร็จแล้ว' : 'ย้ายไปงานที่ยังไม่เสร็จ')
+  notify('ย้ายไปถังส่งแล้ว')
 }
 function leaveDrop(event) {
   if (!event.currentTarget.contains(event.relatedTarget)) activeDrop.value = ''
@@ -121,30 +111,26 @@ function touchStart(event, task) {
 }
 function touchMove(event) {
   if (!touchDrag || touchDrag.pointerId !== event.pointerId) return
-  const zone = document.elementFromPoint(event.clientX, event.clientY)?.closest('[data-task-zone]')
-  activeDrop.value = zone?.dataset.taskZone || ''
+  activeDrop.value = document.elementFromPoint(event.clientX, event.clientY)?.closest('[data-submit-bin]') ? 'submit' : ''
 }
 function touchEnd(event) {
   if (!touchDrag || touchDrag.pointerId !== event.pointerId) return
-  const key = activeDrop.value
-  if (key) {
-    const [subject, status] = JSON.parse(key)
-    const group = subjectGroups.value.find(g => g.subject === subject)
-    if (group) dropTask(subject, group.color, status)
-  }
+  if (activeDrop.value === 'submit') dropTask()
   touchDrag = null
   endTaskDrag()
 }
 function touchCancel() { touchDrag = null; endTaskDrag() }
-function hideSubject(subject) {
-  if (!hiddenSubjects.value.includes(subject)) hiddenSubjects.value.push(subject)
+function pickTaskPhoto(event) {
+  const file = event.target.files?.[0]
+  event.target.value = ''
+  if (!file) return
+  if (!file.type.startsWith('image/')) { notify('กรุณาเลือกไฟล์รูปภาพ'); return }
+  if (file.size > 1024 * 1024) { notify('รูปต้องมีขนาดไม่เกิน 1 MB'); return }
+  const reader = new FileReader()
+  reader.onload = () => { taskForm.value.photo = String(reader.result || '') }
+  reader.onerror = () => notify('อ่านรูปภาพไม่สำเร็จ')
+  reader.readAsDataURL(file)
 }
-function restoreSubject(subject) {
-  hiddenSubjects.value = hiddenSubjects.value.filter(s => s !== subject)
-}
-watch(hiddenSubjects, value => {
-  localStorage.setItem('my-kmitl-hidden-subjects', JSON.stringify(value))
-}, { deep:true })
 const subjects = computed(() => [...new Map(timetable.classes.map(c => [c.subject, c.color])).entries()])
 function saveTask() {
   const t = taskForm.value
@@ -199,23 +185,15 @@ const subjectGroups = computed(() => {
   if (taskFilter.value === 'pending') tasks = tasks.filter(t => !t.done)
   if (taskFilter.value === 'done') tasks = tasks.filter(t => t.done)
   if (taskFilter.value === 'overdue') tasks = tasks.filter(overdue)
+  if (selectedSubject.value) tasks = tasks.filter(t => t.subject === selectedSubject.value)
   tasks.sort((a,b) => {
     const x = a.dueDate || '9999', y = b.dueDate || '9999'
     return taskSort.value === 'asc' ? x.localeCompare(y) : y.localeCompare(x)
   })
-  const allSubjects = new Map(subjects.value)
-  homework.tasks.forEach(t => {
-    if (!allSubjects.has(t.subject)) allSubjects.set(t.subject, t.color || settings.accent)
-  })
-  return [...allSubjects.entries()].map(([subject, color]) => ({
-    subject, color, items:tasks.filter(t => t.subject === subject),
-    total:homework.tasks.filter(t => t.subject === subject).length,
-  }))
+  return tasks
 })
-const visibleGroups = computed(() => subjectGroups.value.filter(g =>
-  !hiddenSubjects.value.includes(g.subject) && (taskFilter.value === 'all' || g.items.length)
-))
-const hiddenGroups = computed(() => subjectGroups.value.filter(g => hiddenSubjects.value.includes(g.subject)))
+const selectedSubject = ref('')
+const visibleTasks = computed(() => subjectGroups.value)
 function exportBackup() { exportToFile(timetable, homework); notify('ดาวน์โหลดไฟล์สำรองแล้ว') }
 async function readFile(event) {
   const f = event.target.files?.[0]
@@ -259,10 +237,6 @@ function handleHash() {
 }
 function onKey(e) { if (e.key === 'Escape') { modal.value = ''; themeOpen.value = false } }
 onMounted(() => {
-  try {
-    const saved = JSON.parse(localStorage.getItem('my-kmitl-hidden-subjects') || '[]')
-    if (Array.isArray(saved)) hiddenSubjects.value = saved.filter(s => typeof s === 'string')
-  } catch { hiddenSubjects.value = [] }
   loadFromLocal(timetable, homework)
   stopSave = startAutosave(timetable, homework)
   handleHash()
@@ -355,46 +329,29 @@ onUnmounted(() => {
         <div class="stats"><div><strong>{{ homework.pending.length }}</strong><span>ยังไม่เสร็จ</span></div><div><strong>{{ homework.completed.length }}</strong><span>เสร็จแล้ว</span></div><div><strong>{{ homework.tasks.filter(overdue).length }}</strong><span>เลยกำหนด</span></div></div>
         <div class="tasks-panel">
           <div class="panel-head"><h2>การบ้านแยกตามวิชา</h2><div class="filters">
-            <select v-model="taskFilter" aria-label="กรองงาน"><option value="all">ทั้งหมด</option><option value="pending">ยังไม่เสร็จ</option><option value="done">เสร็จแล้ว</option><option value="overdue">เลยกำหนด</option></select>
+            <select v-model="selectedSubject" aria-label="กรองวิชา"><option value="">ทุกวิชา</option><option v-for="[s] in subjects" :key="s" :value="s">{{ s }}</option></select>
+            <select v-model="taskFilter" aria-label="กรองสถานะ"><option value="all">ทุกสถานะ</option><option value="pending">ยังไม่ส่ง</option><option value="done">ส่งแล้ว</option><option value="overdue">เลยกำหนด</option></select>
             <select v-model="taskSort" aria-label="เรียงกำหนดส่ง"><option value="asc">ส่งเร็วสุดก่อน</option><option value="desc">ส่งช้าสุดก่อน</option></select>
           </div></div>
           <p class="drag-hint">ลากงานไปยังกล่องวิชาหรือสถานะที่ต้องการ บนมือถือให้ลากที่ปุ่ม ⠿</p>
-          <div class="subject-grid">
-            <article v-for="group in visibleGroups" :key="group.subject" class="subject-card" :style="{ '--item-color':group.color || settings.accent }">
-              <div class="subject-head">
-                <div><h3>{{ group.subject }}</h3><small>{{ group.total }} งาน</small></div>
-                <button class="hide-subject" @click="hideSubject(group.subject)">ซ่อนกล่อง</button>
+          <div class="task-list">
+            <article v-for="t in visibleTasks" :key="t.id" class="task-box" :class="{ submitted:t.done, 'is-dragging':taskDrag === t.id }" :style="{ '--item-color':t.color || settings.accent }"
+                     draggable="true" @dragstart="startTaskDrag($event, t)" @dragend="endTaskDrag">
+              <span class="drag-grip" aria-label="ลากงาน" @pointerdown="touchStart($event, t)" @pointermove="touchMove" @pointerup="touchEnd" @pointercancel="touchCancel">⠿</span>
+              <img v-if="t.photo" class="task-photo" :src="t.photo" :alt="'รูปประกอบ ' + t.title">
+              <div class="task-box-main"><span class="subject-pill">{{ t.subject }}</span><strong>{{ t.title }}</strong><small :class="{ late:overdue(t) }">{{ dateLabel(t.dueDate) }}</small><p v-if="t.notes">{{ t.notes }}</p></div>
+              <div class="task-box-actions">
+                <button @click="homework.toggleDone(t.id)">{{ t.done ? 'ยังไม่ส่ง' : 'ส่งแล้ว' }}</button>
+                <button @click="openTask(t)">แก้ไข</button><button @click="removeItem('task', t.id)">ลบ</button>
               </div>
-              <div v-for="state in taskStates" :key="state.key" class="task-zone"
-                   :data-task-zone="dropKey(group.subject, state.key)"
-                   :class="{ 'drop-active':activeDrop === dropKey(group.subject, state.key), 'zone-done':state.key === 'completed' }"
-                   @dragover.prevent="taskDrag && (activeDrop = dropKey(group.subject, state.key))"
-                   @dragleave="leaveDrop" @drop.prevent="dropTask(group.subject, group.color, state.key)">
-                <h4>{{ state.label }} · {{ group.items.filter(t => (t.done ? 'completed' : 'pending') === state.key).length }}</h4>
-                <TransitionGroup name="task-list" tag="div">
-                  <div v-for="t in group.items.filter(t => (t.done ? 'completed' : 'pending') === state.key)" :key="t.id"
-                       class="item task-item" :class="{ completed:t.done, 'is-dragging':taskDrag === t.id }"
-                       :style="{ '--item-color':t.color || settings.accent }"
-                       draggable="true" @dragstart="startTaskDrag($event, t)" @dragend="endTaskDrag">
-                    <span class="drag-grip" aria-hidden="true" @pointerdown="touchStart($event, t)"
-                          @pointermove="touchMove" @pointerup="touchEnd" @pointercancel="touchCancel">⠿</span>
-                    <input type="checkbox" :checked="t.done" :aria-label="'เปลี่ยนสถานะ ' + t.title" @change="homework.toggleDone(t.id)">
-                    <div class="item-main"><strong>{{ t.title }}</strong><small :class="{ late:overdue(t) }">{{ dateLabel(t.dueDate) }}</small><small v-if="t.notes">{{ t.notes }}</small></div>
-                    <div class="item-actions"><button @click="openTask(t)">แก้ไข</button><button @click="removeItem('task', t.id)">ลบ</button></div>
-                  </div>
-                </TransitionGroup>
-              </div>
-              <p v-if="!group.items.length" class="subject-empty">ยังไม่มีการบ้าน</p>
-              <button class="add-subject-task" @click="addSubjectTask(group.subject)">+ เพิ่มงานในวิชานี้</button>
             </article>
+            <p v-if="!visibleTasks.length" class="empty">ไม่พบการบ้านตามตัวกรองนี้</p>
           </div>
-          <p v-if="!visibleGroups.length" class="empty">ไม่พบกล่องวิชาที่แสดงอยู่</p>
-          <details v-if="hiddenGroups.length" class="hidden-subjects">
-            <summary>กล่องที่ซ่อนอยู่ ({{ hiddenGroups.length }})</summary>
-            <div v-for="group in hiddenGroups" :key="group.subject" class="hidden-row">
-              <span>{{ group.subject }}</span><button @click="restoreSubject(group.subject)">แสดงกล่อง</button>
-            </div>
-          </details>
+          <div class="submit-bin" data-submit-bin :class="{ 'drop-active':activeDrop === 'submit' }"
+               @dragover.prevent="taskDrag && (activeDrop = 'submit')" @dragleave="leaveDrop" @drop.prevent="dropTask">
+            <span aria-hidden="true">🗑️</span>
+            <div><strong>ถังส่งแล้ว</strong><small>ลากการบ้านมาวางเพื่อทำเครื่องหมายว่าส่งแล้ว</small></div>
+          </div>
         </div>
       </section>
       <footer>MY KMITL · Student planner</footer>
@@ -421,6 +378,8 @@ onUnmounted(() => {
             <label class="full">วิชา<select v-model="taskForm.subject" required><option disabled value="">เลือกวิชา</option><option v-if="taskForm.subject && !subjects.some(([s]) => s === taskForm.subject)" :value="taskForm.subject">{{ taskForm.subject }}</option><option v-for="[s] in subjects" :key="s" :value="s">{{ s }}</option></select></label>
             <label class="full">กำหนดส่ง (เว้นว่างได้)<input type="date" v-model="taskForm.dueDate"></label>
             <label class="full">หมายเหตุ<textarea v-model="taskForm.notes" rows="3"></textarea></label>
+            <label class="full">รูปการบ้าน<input type="file" accept="image/*" @change="pickTaskPhoto"><small>รูปจะถูกเก็บพร้อมข้อมูลการบ้าน สูงสุด 1 MB</small></label>
+            <div v-if="taskForm.photo" class="photo-preview full"><img :src="taskForm.photo" alt="ตัวอย่างรูปการบ้าน"><button type="button" @click="taskForm.photo = ''">เอารูปออก</button></div>
           </div>
           <div class="dialog-actions"><button type="submit" class="primary">บันทึก</button></div>
         </form>

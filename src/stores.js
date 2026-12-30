@@ -98,7 +98,7 @@ export const useHomeworkStore = defineStore('homework', () => {
   function addTask(t) {
     tasks.value.push({
       id: uid(), subject: t.subject||'', title: t.title||'',
-      dueDate: t.dueDate||'', notes: t.notes||'', color: t.color||'',
+      dueDate: t.dueDate||'', notes: t.notes||'', color: t.color||'', photo: t.photo||'',
       done: false, status: 'pending', completedAt: null, createdAt: new Date().toISOString(),
     })
   }
