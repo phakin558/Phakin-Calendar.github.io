@@ -97,7 +97,16 @@ h3 { font-size: 1rem }
 .task-box-main { display: flex; flex: 1; min-width: 0; flex-direction: column; gap: .25rem; overflow-wrap: anywhere }
 .task-box-main > strong { font-size: 1rem }
 .task-box-main > small, .task-box-main > p { margin: 0; color: var(--muted); font-size: .82rem }
-.subject-pill { width: fit-content; padding: .12rem .5rem; border-radius: 999px; background: var(--soft); color: var(--primary); font-size: .72rem; font-weight: 700 }
+.subject-pill { width: fit-content; padding: .12rem .5rem; border-radius: 999px; background: color-mix(in srgb, var(--subject-color, var(--primary)) 14%, var(--surface)); color: var(--subject-color, var(--primary)); font-size: .72rem; font-weight: 750 }
+.status-light { order: -2; display: inline-flex; align-items: center; gap: .35rem; flex: 0 0 auto; padding: .28rem .45rem; font-size: .69rem; box-shadow: none }
+.status-light i { width: 9px; height: 9px; border-radius: 50%; display: inline-block; box-shadow: 0 0 7px currentColor }
+.status-light.pending { color: #168443 }
+.status-light.pending i { background: #20bd5b }
+.status-light.done { color: #bd3543 }
+.status-light.done i { background: #e94855 }
+.task-photo-wrap { position: relative; flex: 0 0 auto }
+.photo-eye { position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%); width: 34px; height: 34px; padding: .2rem; border-radius: 50%; background: rgba(240,242,248,.9); box-shadow: 2px 2px 6px #aeb3bf; opacity: .9 }
+.photo-eye:hover { transform: translate(-50%,-50%) scale(1.08) }
 .task-box-actions { display: flex; flex-direction: column; gap: .35rem }
 .task-box-actions button { font-size: .76rem; padding: .35rem .55rem }
 .task-photo { width: 72px; height: 72px; border-radius: 10px; object-fit: cover; flex: 0 0 auto }
@@ -265,4 +274,26 @@ body.dark input, body.dark select, body.dark textarea {
 .dialog { border-radius: 24px }
 @media (prefers-reduced-motion: reduce) {
   button:hover, button:active { transform: none }
+}
+@media (min-width: 1100px) and (min-height: 680px) and (max-height: 900px) {
+  .top-inner { padding-block: .42rem }
+  .brand-mark { width: 34px; height: 34px; font-size: 1.15rem }
+  .page { padding-top: .45rem; padding-bottom: .45rem }
+  .nav { margin-bottom: .45rem; padding: .2rem }
+  .hero { margin-bottom: .5rem }
+  h1 { font-size: 1.7rem; margin-bottom: .1rem }
+  .eyebrow { font-size: .62rem }
+  .subtitle { font-size: .8rem }
+  .stats { margin-bottom: .5rem; gap: .5rem }
+  .stats > div { padding: .4rem .75rem }
+  .stats strong { font-size: 1.1rem }
+  .stats span { font-size: .72rem }
+  .panel { padding: .6rem 1rem }
+  .panel-head { margin-bottom: .3rem }
+  .time-head { padding-bottom: .15rem }
+  .time-row { min-height: 51px }
+  .time-row .track { height: 50px !important }
+  .class-block { height: 44px; padding-block: .15rem }
+  .class-block small { font-size: .58rem }
+  footer { margin-top: .45rem }
 }
