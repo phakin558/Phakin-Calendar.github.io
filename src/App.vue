@@ -96,9 +96,12 @@ function endTaskDrag() {
 }
 function dropTask() {
   if (!taskDrag.value) return
-  homework.setTaskStatus(taskDrag.value, 'completed')
+  const task = homework.tasks.find(t => t.id === taskDrag.value)
+  if (!task) return
+  const nextStatus = task.done ? 'pending' : 'completed'
+  homework.setTaskStatus(taskDrag.value, nextStatus)
   endTaskDrag()
-  notify('ย้ายไปถังส่งแล้ว')
+  notify(nextStatus === 'completed' ? 'ย้ายไปงานที่ส่งแล้ว' : 'ย้ายกลับไปงานที่ยังไม่เสร็จ')
 }
 function leaveDrop(event) {
   if (!event.currentTarget.contains(event.relatedTarget)) activeDrop.value = ''
@@ -345,12 +348,11 @@ onUnmounted(() => {
           <div class="task-list">
             <article v-for="t in pendingTasks" :key="t.id" class="task-box" :class="{ 'is-dragging':taskDrag === t.id }" :style="{ '--item-color':t.color || settings.accent }"
                      draggable="true" @dragstart="startTaskDrag($event, t)" @dragend="endTaskDrag">
-              <button class="status-light" :class="t.done ? 'done' : 'pending'" @click="homework.toggleDone(t.id)" :aria-label="t.done ? 'ทำเสร็จแล้ว กดเพื่อเปลี่ยนเป็นยังไม่เสร็จ' : 'ยังไม่เสร็จ กดเพื่อเปลี่ยนเป็นทำเสร็จแล้ว'"><i></i>{{ t.done ? 'ทำเสร็จแล้ว' : 'ยังไม่เสร็จ' }}</button>
+              <span class="status-light" :class="t.done ? 'done' : 'pending'"><i></i>{{ t.done ? 'ทำเสร็จแล้ว' : 'ยังไม่เสร็จ' }}</span>
               <span class="drag-grip" aria-label="ลากงาน" @pointerdown="touchStart($event, t)" @pointermove="touchMove" @pointerup="touchEnd" @pointercancel="touchCancel">⠿</span>
               <div v-if="t.photo" class="task-photo-wrap"><img class="task-photo" :src="t.photo" :alt="'รูปประกอบ ' + t.title"><button class="photo-eye" aria-label="ดูรูปการบ้าน" title="ดูรูปการบ้าน" @click="viewTaskPhoto(t)">👁</button></div>
               <div class="task-box-main"><span class="subject-pill" :style="{ '--subject-color':t.color || settings.accent }">{{ t.subject }}</span><strong>{{ t.title }}</strong><small :class="{ late:overdue(t) }">{{ dateLabel(t.dueDate) }}</small><p v-if="t.notes">{{ t.notes }}</p></div>
               <div class="task-box-actions">
-                <button class="status-light" :class="t.done ? 'done' : 'pending'" @click="homework.toggleDone(t.id)" :aria-label="t.done ? 'ทำเสร็จแล้ว กดเพื่อเปลี่ยนเป็นยังไม่เสร็จ' : 'ยังไม่เสร็จ กดเพื่อเปลี่ยนเป็นทำเสร็จแล้ว'"><i></i>{{ t.done ? 'ทำเสร็จแล้ว' : 'ยังไม่เสร็จ' }}</button>
                 <button @click="openTask(t)">แก้ไข</button><button @click="removeItem('task', t.id)">ลบ</button>
               </div>
             </article>
@@ -366,10 +368,11 @@ onUnmounted(() => {
             <div class="task-list">
               <article v-for="t in submittedTasks" :key="t.id" class="task-box submitted" :class="{ 'is-dragging':taskDrag === t.id }" :style="{ '--item-color':t.color || settings.accent }"
                        draggable="true" @dragstart="startTaskDrag($event, t)" @dragend="endTaskDrag">
+                <span class="status-light done"><i></i>ทำเสร็จแล้ว</span>
                 <span class="drag-grip" aria-hidden="true">⠿</span>
                 <div v-if="t.photo" class="task-photo-wrap"><img class="task-photo" :src="t.photo" :alt="'รูปประกอบ ' + t.title"><button class="photo-eye" aria-label="ดูรูปการบ้าน" title="ดูรูปการบ้าน" @click="viewTaskPhoto(t)">👁</button></div>
                 <div class="task-box-main"><span class="subject-pill" :style="{ '--subject-color':t.color || settings.accent }">{{ t.subject }}</span><strong>{{ t.title }}</strong><small>{{ dateLabel(t.dueDate) }}</small><p v-if="t.notes">{{ t.notes }}</p></div>
-                <div class="task-box-actions"><button @click="homework.toggleDone(t.id)">ยังไม่ส่ง</button><button @click="openTask(t)">แก้ไข</button><button @click="removeItem('task', t.id)">ลบ</button></div>
+                <div class="task-box-actions"><button @click="openTask(t)">แก้ไข</button><button @click="removeItem('task', t.id)">ลบ</button></div>
               </article>
             </div>
           </section>
